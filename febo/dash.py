@@ -1,4 +1,4 @@
-"""Dashboard local: `python3 -m febo dash` y abrí http://localhost:8765
+"""Dashboard local: `python3 -m febo dash` y abrí http://localhost:8983
 
 Lee lo que el desk guarda en `.desk/` (cuenta, setups, journal, eventos, curva de capital) y pide las
 velas a Binance (cacheadas 60 s). No escribe nada ni opera: es solo para mirar.
@@ -86,7 +86,7 @@ def make_handler(s: Settings, board: Blackboard, market):
     return Handler
 
 
-def serve(s: Settings, market=None, port: int = 8765, open_browser: bool = True, board: Blackboard | None = None):
+def serve(s: Settings, market=None, port: int = 8983, open_browser: bool = True, board: Blackboard | None = None):
     board = board or Blackboard(s.home)
     market = market or LiveMarket(s.market.symbol, s.market.smt_symbol)
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(s, board, market))

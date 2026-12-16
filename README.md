@@ -48,7 +48,7 @@ Todo lo que decide queda en `.desk/` (estado, eventos, alertas y `journal.csv`).
 ### Dashboard
 
 ```bash
-python3 -m febo dash             # abre http://localhost:8765 en el navegador
+python3 -m febo dash             # abre http://localhost:8983 en el navegador
 ```
 
 Muestra el precio con velas 15M / 1H / 4H, las líneas de entrada, SL, TP1 y TP2, las zonas premium y discount con
