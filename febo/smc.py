@@ -25,14 +25,14 @@ KILLZONES = [
 ]
 
 
-@dataclass(slots=True)
+@dataclass
 class Swing:
     i: int
     price: float
     kind: str  # "H" o "L"
 
 
-@dataclass(slots=True)
+@dataclass
 class Break:
     i: int            # vela que cerró rompiendo
     dir: int          # +1 alcista, -1 bajista
@@ -49,7 +49,7 @@ class Break:
         return not self.swept and not self.strong_volume
 
 
-@dataclass(slots=True)
+@dataclass
 class Zone:
     kind: str         # "OB", "FVG", "iFVG"
     dir: int          # dirección en la que la zona empuja (+1 soporte, -1 resistencia)

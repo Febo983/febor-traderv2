@@ -24,7 +24,7 @@ VISION = "https://data.binance.vision/data/futures/um/"
 UA = {"User-Agent": "febo-trader/0.1"}
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True)
 class Candle:
     t: int      # apertura, ms UTC
     o: float

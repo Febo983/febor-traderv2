@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-import tomllib
+try:
+    import tomllib  # Python 3.11+
+except ModuleNotFoundError:  # Python 3.9/3.10 (el de la Mac): lector mínimo para desk.toml
+    tomllib = None
 from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 
@@ -98,8 +101,75 @@ def _fill(obj, data: dict):
     return obj
 
 
+def _value(raw: str):
+    raw = raw.strip()
+    if raw.startswith("["):
+        inner = raw[1:raw.rindex("]")].strip()
+        return [_value(x) for x in _split(inner)] if inner else []
+    if raw[:1] in "\"'":
+        return raw[1:raw.index(raw[0], 1)]
+    if raw in ("true", "false"):
+        return raw == "true"
+    try:
+        return int(raw.replace("_", ""))
+    except ValueError:
+        return float(raw.replace("_", ""))
+
+
+def _split(text: str) -> list[str]:
+    out, cur, q = [], "", ""
+    for ch in text:
+        if q:
+            cur += ch
+            q = "" if ch == q else q
+        elif ch in "\"'":
+            cur += ch
+            q = ch
+        elif ch == ",":
+            out.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        out.append(cur)
+    return out
+
+
+def _strip_comment(line: str) -> str:
+    q = ""
+    for i, ch in enumerate(line):
+        if q:
+            q = "" if ch == q else q
+        elif ch in "\"'":
+            q = ch
+        elif ch == "#":
+            return line[:i]
+    return line
+
+
+def _mini_toml(text: str) -> dict:
+    """Lo justo de TOML para desk.toml: [secciones], textos, números, true/false y listas en una línea."""
+    data: dict = {}
+    cur = data
+    for n, line in enumerate(text.splitlines(), 1):
+        line = _strip_comment(line).strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            cur = data
+            for part in line.strip("[]").split("."):
+                cur = cur.setdefault(part.strip(), {})
+            continue
+        if "=" not in line:
+            raise ValueError(f"desk.toml línea {n}: no entiendo '{line}'")
+        k, v = line.split("=", 1)
+        cur[k.strip()] = _value(v)
+    return data
+
+
 def load(path: str | Path | None = "desk.toml") -> Settings:
     s = Settings()
     if path and Path(path).exists():
-        _fill(s, tomllib.loads(Path(path).read_text()))
+        text = Path(path).read_text(encoding="utf-8")
+        _fill(s, tomllib.loads(text) if tomllib else _mini_toml(text))
     return s

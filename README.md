@@ -22,7 +22,7 @@ SMT: compara ETH con BTC en 1H (BTC hace máximo y ETH no → SMT bajista en ETH
 
 ## Instalación
 
-Solo necesita **Python 3.11 o más nuevo**. No usa librerías externas.
+Necesita **Python 3.9 o más nuevo** (anda con el `python3` que trae la Mac). No usa librerías externas.
 
 ```bash
 git clone <este repo> febo-trader && cd febo-trader
