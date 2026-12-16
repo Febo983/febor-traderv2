@@ -8,6 +8,7 @@
   dash        dashboard en el navegador (http://localhost:8983)
   backtest    reproduce el desk sobre datos reales (ej: --desde 2026-09-01 --hasta 2026-11-30)
   publish     sube el estado a la rama `estado` para el widget del celular
+  test-email  manda un correo de prueba para ver si las alertas llegan
   kill        frena todas las entradas nuevas      resume   las vuelve a habilitar
 """
 
@@ -146,6 +147,20 @@ def cmd_publish(args) -> None:
     print(f"Estado publicado: {url}")
 
 
+def cmd_test_email(args) -> None:
+    s = config.load(args.config)
+    if not s.alerts.email_to:
+        sys.exit("Falta tu correo en desk.toml: [alerts] email_to = \"...\"")
+    try:
+        res = report.send_email(s.alerts.email_to, s.alerts.smtp_host, s.alerts.smtp_port,
+                                "FEBO · prueba de alertas",
+                                "Si te llegó este correo, las alertas de setups A y A+ del bot FEBO ya funcionan.\n"
+                                "Es paper trading: ninguna alerta mueve dinero real.")
+    except Exception as e:  # noqa: BLE001
+        sys.exit(f"No pude mandar el correo: {e}")
+    print(res)
+
+
 def cmd_kill(args) -> None:
     s = config.load(args.config)
     Blackboard(s.home).kill(args.motivo)
@@ -187,6 +202,8 @@ def main(argv: list[str] | None = None) -> None:
     pb.add_argument("--home", help="carpeta del desk (por defecto la de desk.toml)")
     pb.add_argument("--source", default="live", help="'live' o una etiqueta como 'backtest'")
     pb.set_defaults(fn=cmd_publish)
+    te = sub.add_parser("test-email")
+    te.set_defaults(fn=cmd_test_email)
     k = sub.add_parser("kill")
     k.add_argument("motivo", nargs="?", default="manual")
     k.set_defaults(fn=cmd_kill)

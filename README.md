@@ -63,13 +63,18 @@ y después `python3 -m febo dash --home bt`.
 
 ### Alertas por email (opcional)
 
-Poné tu dirección en `[alerts] email_to` de `desk.toml` y, en la terminal, una contraseña de aplicación de Gmail:
+Cuando aparece un setup A o A+ operable, el bot manda un correo con la tabla SETUP FEBO. Se manda desde tu
+propia cuenta de Gmail hacia ella misma, con una **contraseña de aplicación** (no la contraseña de siempre):
 
-```bash
-export FEBO_SMTP_USER="tu-cuenta@gmail.com"
-export FEBO_SMTP_PASS="xxxx xxxx xxxx xxxx"
-```
+1. Creala en https://myaccount.google.com/apppasswords (pide tener la verificación en dos pasos activada).
+2. En la Mac, guardala en el Llavero. El comando la pide sin mostrarla en pantalla:
+   ```bash
+   security add-generic-password -s febo-smtp -a tu-cuenta@gmail.com -w
+   ```
+3. En `desk.toml`, poné tu correo en `[alerts] email_to = "tu-cuenta@gmail.com"`.
+4. Probá con `python3 -m febo test-email` y reiniciá el bot (`./scripts/stop.sh` y `./scripts/start.sh`).
 
+Fuera de la Mac, o si preferís, también sirven las variables `FEBO_SMTP_USER` y `FEBO_SMTP_PASS`.
 Sin eso, cada alerta igual queda guardada como texto en `.desk/alerts/`.
 
 ### Macro

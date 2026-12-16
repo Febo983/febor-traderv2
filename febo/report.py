@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import shutil
 import smtplib
 import ssl
+import subprocess
 from email.message import EmailMessage
 
 from .smc import ART
@@ -69,15 +71,35 @@ def alert_email(su: dict, now_local: str) -> tuple[str, str]:
     return subj, body
 
 
+KEYCHAIN_SERVICE = "febo-smtp"
+
+
+def _keychain_password(account: str) -> str | None:
+    """Contraseña de aplicación guardada en el Llavero de macOS (servicio febo-smtp)."""
+    if not account or not shutil.which("security"):
+        return None
+    r = subprocess.run(["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", account, "-w"],
+                       capture_output=True, text=True, timeout=10)
+    return r.stdout.strip() or None if r.returncode == 0 else None
+
+
+def smtp_credentials(to: str) -> tuple[str | None, str | None]:
+    """Usuario y contraseña: variables FEBO_SMTP_USER / FEBO_SMTP_PASS, o el Llavero de la Mac.
+    Si no hay usuario, se manda desde la misma cuenta que recibe (email_to)."""
+    user = os.environ.get("FEBO_SMTP_USER") or to or None
+    pw = os.environ.get("FEBO_SMTP_PASS") or _keychain_password(user or "")
+    return user, pw
+
+
 def send_email(to: str, host: str, port: int, subject: str, body: str) -> str:
-    user, pw = os.environ.get("FEBO_SMTP_USER"), os.environ.get("FEBO_SMTP_PASS")
+    user, pw = smtp_credentials(to)
     if not (to and user and pw):
         return "email no configurado (alerta guardada en .desk/alerts/)"
     msg = EmailMessage()
     msg["Subject"], msg["From"], msg["To"] = subject, user, to
     msg.set_content(body)
     with smtplib.SMTP_SSL(host, port, context=ssl.create_default_context(), timeout=20) as s:
-        s.login(user, pw)
+        s.login(user, pw.replace(" ", ""))
         s.send_message(msg)
     return f"email enviado a {to}"
 

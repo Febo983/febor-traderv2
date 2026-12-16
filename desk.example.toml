@@ -29,8 +29,9 @@ btc_dominance = "unknown"
 dxy = "unknown"
 
 [alerts]
-# Email para setups A / A+. Usuario y contraseña de aplicación en variables de entorno:
-#   export FEBO_SMTP_USER="tu-cuenta@gmail.com"  FEBO_SMTP_PASS="contraseña-de-aplicación"
+# Email para setups A / A+, desde y hacia esta cuenta de Gmail. La contraseña de aplicación va en el
+# Llavero de la Mac (security add-generic-password -s febo-smtp -a tu-cuenta@gmail.com -w)
+# o en las variables FEBO_SMTP_USER y FEBO_SMTP_PASS. Probá con: python3 -m febo test-email
 email_to = ""
 
 [schedule]
