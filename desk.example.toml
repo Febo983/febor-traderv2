@@ -35,3 +35,8 @@ email_to = ""
 
 [schedule]
 briefs_local = ["05:45", "12:15"]   # hora argentina: antes de Londres y antes de NY Open
+
+[publish]
+# true = cada 15 min sube un resumen a la rama `estado` del repo para el widget del iPhone.
+# Necesita que `git push` funcione sin pedir contraseña. Si el repo es público, el estado también.
+github = false

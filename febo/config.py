@@ -61,6 +61,14 @@ class Alerts:
 
 
 @dataclass
+class Publish:
+    # Sube un resumen a la rama `estado` del repo cada 15 min para el widget del celular.
+    # Necesita que `git push` funcione sin pedir contraseña en esta compu.
+    github: bool = False
+    every_min: int = 15
+
+
+@dataclass
 class Schedule:
     briefs_local: list[str] = field(default_factory=lambda: ["05:45", "12:15"])  # antes de Londres y NY Open
 
@@ -74,6 +82,7 @@ class Settings:
     macro: Macro = field(default_factory=Macro)
     alerts: Alerts = field(default_factory=Alerts)
     schedule: Schedule = field(default_factory=Schedule)
+    publish: Publish = field(default_factory=Publish)
 
 
 def _fill(obj, data: dict):

@@ -7,6 +7,7 @@
   journal     los trades cerrados en formato TRADE LOG
   dash        dashboard en el navegador (http://localhost:8765)
   backtest    reproduce el desk sobre datos reales (ej: --desde 2026-09-01 --hasta 2026-11-30)
+  publish     sube el estado a la rama `estado` para el widget del celular
   kill        frena todas las entradas nuevas      resume   las vuelve a habilitar
 """
 
@@ -62,6 +63,7 @@ def cmd_run(args) -> None:
     d.board.event("supervisor", "start", "desk iniciado")
     print("DESK FEBO CORRIENDO (papel). Ctrl+C para frenar.")
     sent: set[str] = set()
+    last_pub = 0.0
     while True:
         now = datetime.now(timezone.utc)
         try:
@@ -78,6 +80,14 @@ def cmd_run(args) -> None:
                 text = d.brief(now)
                 (d.board.home / "brief.txt").write_text(text)
                 print(text)
+        if d.s.publish.github and time.time() - last_pub >= d.s.publish.every_min * 60:
+            last_pub = time.time()
+            try:
+                from .publish import publish
+                publish(d.board, d.s.market.symbol)
+            except Exception as e:  # noqa: BLE001 - si falla el push, el desk sigue
+                d.board.event("supervisor", "error", f"no pude publicar el estado: {e}", at=now)
+                print(f"publicar estado: {e}", file=sys.stderr)
         time.sleep(60 - datetime.now().second + 2)
 
 
@@ -126,6 +136,16 @@ def cmd_dash(args) -> None:
     serve(s, port=args.port, open_browser=not args.no_browser)
 
 
+def cmd_publish(args) -> None:
+    from .publish import publish
+
+    s = config.load(args.config)
+    if args.home:
+        s.home = args.home
+    url = publish(Blackboard(s.home), s.market.symbol, source=args.source)
+    print(f"Estado publicado: {url}")
+
+
 def cmd_kill(args) -> None:
     s = config.load(args.config)
     Blackboard(s.home).kill(args.motivo)
@@ -163,6 +183,10 @@ def main(argv: list[str] | None = None) -> None:
     ds.add_argument("--home", help="carpeta del desk a mostrar (por defecto la de desk.toml)")
     ds.add_argument("--no-browser", action="store_true")
     ds.set_defaults(fn=cmd_dash)
+    pb = sub.add_parser("publish")
+    pb.add_argument("--home", help="carpeta del desk (por defecto la de desk.toml)")
+    pb.add_argument("--source", default="live", help="'live' o una etiqueta como 'backtest'")
+    pb.set_defaults(fn=cmd_publish)
     k = sub.add_parser("kill")
     k.add_argument("motivo", nargs="?", default="manual")
     k.set_defaults(fn=cmd_kill)
