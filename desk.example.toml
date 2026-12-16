@@ -1,0 +1,37 @@
+# Copiá este archivo a desk.toml y cambiá lo que quieras. Todo tiene valor por defecto.
+home = ".desk"
+
+[market]
+symbol = "ETHUSDT"        # perpetuo USDⓈ-M de Binance
+smt_symbol = "BTCUSDT"    # contra quién se mide el SMT
+
+[strategy]
+min_rr = 2.0              # RR mínimo contra TP2
+funding_hot = 0.0005      # +0.05%: longs sobrecargados, suma a cortos
+funding_cold = -0.0001    # negativo: suma a largos
+entry_expiry_15m = 8      # la orden límite vive 2 h
+stall_candles = 4         # aviso si pasan más de 4 velas 15M sin avanzar
+
+[risk]
+starting_equity = 10000   # capital de PAPEL en USDT
+risk_pct = 1.0            # % arriesgado en un A+
+size_a_plus = 1.0
+size_a = 0.75
+size_b = 0.0              # 0 = los B no se operan; 0.5 = tamaño reducido
+max_leverage = 10
+daily_loss_pct = 2.0
+max_drawdown_pct = 15.0
+max_trades_per_day = 3
+
+[macro]
+# Cargalos a mano cuando los mires: "up", "down" o "unknown"
+btc_dominance = "unknown"
+dxy = "unknown"
+
+[alerts]
+# Email para setups A / A+. Usuario y contraseña de aplicación en variables de entorno:
+#   export FEBO_SMTP_USER="tu-cuenta@gmail.com"  FEBO_SMTP_PASS="contraseña-de-aplicación"
+email_to = ""
+
+[schedule]
+briefs_local = ["05:45", "12:15"]   # hora argentina: antes de Londres y antes de NY Open

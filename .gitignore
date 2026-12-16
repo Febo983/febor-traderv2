@@ -1,0 +1,5 @@
+.desk/
+.cache/
+desk.toml
+__pycache__/
+*.pyc
