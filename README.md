@@ -35,6 +35,7 @@ python3 -m unittest discover tests
 ```bash
 python3 -m febo analyze          # mira ETH perp ahora y muestra el setup (no opera)
 python3 -m febo run              # el desk 24/7 en papel (una vuelta por minuto)
+python3 -m febo dash             # dashboard en el navegador
 python3 -m febo brief            # resumen de mercado y de la cuenta de papel
 python3 -m febo journal          # trades cerrados en formato TRADE LOG
 python3 -m febo kill             # frena las entradas nuevas      python3 -m febo resume  para volver
@@ -43,6 +44,22 @@ python3 -m febo backtest --desde 2026-06-01 --hasta 2026-11-30   # datos reales 
 
 Para dejarlo corriendo en segundo plano: `bash scripts/start.sh` y `bash scripts/stop.sh`.
 Todo lo que decide queda en `.desk/` (estado, eventos, alertas y `journal.csv`).
+
+### Dashboard
+
+```bash
+python3 -m febo dash             # abre http://localhost:8765 en el navegador
+```
+
+Muestra el precio con velas 15M / 1H / 4H, las líneas de entrada, SL, TP1 y TP2, las zonas premium y discount con
+el EQ, el último setup con el checklist de confluencias, el contexto HTF, la killzone activa, la curva de capital,
+los resultados por grade, el journal y la actividad del desk. Se actualiza solo cada 20 segundos. Dejalo
+abierto en otra pestaña mientras `febo run` (o `scripts/start.sh`) corre.
+
+![Dashboard FEBO](docs/dashboard.png)
+
+Para ver un backtest en el dashboard: `python3 -m febo backtest --desde 2026-09-01 --hasta 2026-11-30 --guardar bt`
+y después `python3 -m febo dash --home bt`.
 
 ### Alertas por email (opcional)
 

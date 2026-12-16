@@ -5,6 +5,7 @@
   run         el desk 24/7: una vuelta por minuto y briefs en los horarios configurados
   brief       resumen del mercado y de la cuenta de papel
   journal     los trades cerrados en formato TRADE LOG
+  dash        dashboard en el navegador (http://localhost:8765)
   backtest    reproduce el desk sobre datos reales (ej: --desde 2026-09-01 --hasta 2026-11-30)
   kill        frena todas las entradas nuevas      resume   las vuelve a habilitar
 """
@@ -116,6 +117,15 @@ def cmd_backtest(args) -> None:
         print(f"Detalle guardado en {r['home']}")
 
 
+def cmd_dash(args) -> None:
+    from .dash import serve
+
+    s = config.load(args.config)
+    if args.home:
+        s.home = args.home
+    serve(s, port=args.port, open_browser=not args.no_browser)
+
+
 def cmd_kill(args) -> None:
     s = config.load(args.config)
     Blackboard(s.home).kill(args.motivo)
@@ -148,6 +158,11 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--guardar", help="carpeta donde dejar el journal y los eventos del backtest")
     b.add_argument("-v", "--verbose", action="store_true")
     b.set_defaults(fn=cmd_backtest)
+    ds = sub.add_parser("dash")
+    ds.add_argument("--port", type=int, default=8765)
+    ds.add_argument("--home", help="carpeta del desk a mostrar (por defecto la de desk.toml)")
+    ds.add_argument("--no-browser", action="store_true")
+    ds.set_defaults(fn=cmd_dash)
     k = sub.add_parser("kill")
     k.add_argument("motivo", nargs="?", default="manual")
     k.set_defaults(fn=cmd_kill)

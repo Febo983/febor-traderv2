@@ -29,6 +29,7 @@ class Desk:
         self.quiet, self.send_alerts = quiet, send_alerts
         self.mem = self.board.read("desk", {}) or {"last_t": None, "seen": [], "day": None, "day_start": None,
                                                    "day_trades": 0, "last_setup": None, "context": {}}
+        self._curve: list = self.board.read("equity", []) or []
 
     def say(self, msg: str) -> None:
         if not self.quiet:
@@ -52,6 +53,9 @@ class Desk:
                 self._log("trader", msg, end)
             prev = end
             self.mem["last_t"] = c.t
+            self._curve.append([c.t + TF_MS["15m"], round(self.broker.mark(c.c), 2)])
+        if new:
+            self.board.write("equity", self._curve[-3000:])
         out = self._analyze_and_trade(now)
         self.board.write("desk", self.mem)
         return out

@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FEBO Desk — ETH perp</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --grid: #e7e7e7; --axis: #c2c2c2;
+  --border: rgba(11,11,11,0.10); --series-1: #257de0; --good: #0aac23; --good-text: #006c10;
+  --critical: #dc3c3d; --warning: #fbb315; --serious: #f18a59;
+  --prem: rgba(220,60,61,0.06); --disc: rgba(10,172,35,0.07); --chip: #f1f1f1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+    --border: rgba(255,255,255,0.10); --series-1: #338ced; --good: #0aac23; --good-text: #53c556;
+    --prem: rgba(220,60,61,0.09); --disc: rgba(10,172,35,0.09); --chip: #262626;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --grid: #303030; --axis: #474747;
+  --border: rgba(255,255,255,0.10); --series-1: #338ced; --good: #0aac23; --good-text: #53c556;
+  --prem: rgba(220,60,61,0.09); --disc: rgba(10,172,35,0.09); --chip: #262626;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--ink); min-height: 100vh;
+  font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 20px; }
+.num { font-variant-numeric: tabular-nums; }
+header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+header h1 { font-size: 20px; margin: 0; font-weight: 650; }
+.price { font-size: 28px; font-weight: 700; }
+.muted { color: var(--ink-2); }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+  background: var(--chip); border: 1px solid var(--border); font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.spacer { flex: 1; }
+button.tf, button.theme { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 8px; cursor: pointer;
+  background: transparent; color: var(--ink-2); border: 1px solid var(--border); }
+button.tf[aria-pressed="true"] { background: var(--chip); color: var(--ink); font-weight: 600; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 0 0 10px; text-transform: none; }
+.kpi { grid-column: span 3; }
+.kpi .v { font-size: 26px; font-weight: 700; }
+.kpi .s { font-size: 13px; color: var(--ink-2); }
+.chart { grid-column: span 8; }
+.setup { grid-column: span 4; }
+.ctx { grid-column: span 4; }
+.eq { grid-column: span 5; }
+.grades { grid-column: span 3; }
+.journal { grid-column: span 8; }
+.events { grid-column: span 4; }
+@media (max-width: 1100px) { .kpi { grid-column: span 6; } .chart, .setup, .ctx, .eq, .grades, .journal, .events { grid-column: span 12; } }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 11px; font-family: inherit; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; z-index: 9; white-space: nowrap; }
+.badge { display: inline-block; font-weight: 700; font-size: 18px; padding: 2px 12px; border-radius: 8px; background: var(--chip); border: 1px solid var(--border); }
+.rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.rows .k { color: var(--ink-2); }
+.checks { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; font-size: 13px; }
+.ok { color: var(--good-text); } .no { color: var(--ink-2); }
+.warn { margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.ruler { position: relative; height: 12px; border-radius: 6px; margin: 14px 0 6px;
+  background: linear-gradient(90deg, rgba(10,172,35,.35) 0 50%, rgba(220,60,61,.35) 50% 100%); }
+.ruler .eqm { position: absolute; left: 50%; top: -4px; width: 2px; height: 20px; background: var(--ink); }
+.ruler .pt { position: absolute; top: -5px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
+  background: var(--ink); border: 3px solid var(--surface); }
+.kz { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.kz div { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; font-size: 12px; }
+.kz div.on { border-color: var(--good); box-shadow: inset 0 0 0 1px var(--good); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--ink-2); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+td { padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+td.r, th.r { text-align: right; }
+.feed { max-height: 320px; overflow: auto; font-size: 13px; }
+.feed div { padding: 6px 0; border-bottom: 1px solid var(--grid); }
+.empty { color: var(--ink-2); font-size: 13px; padding: 24px 0; text-align: center; }
+.err { color: var(--ink-2); font-size: 13px; }
+pre.box { margin: 0; font-size: 12px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+  <header>
+    <h1 id="sym">ETH/USDT perp</h1>
+    <span class="price num" id="price">—</span>
+    <span class="pill" id="kzpill"><span class="dot"></span><span>Killzone</span></span>
+    <span class="pill" id="killpill" hidden>⛔ Kill switch activo</span>
+    <span class="spacer"></span>
+    <span class="muted" id="upd">Cargando…</span>
+    <button class="theme" id="theme">Tema claro / oscuro</button>
+  </header>
+
+  <section class="grid">
+    <div class="card kpi"><h2>Capital (papel)</h2><div class="v num" id="k-eq">—</div><div class="s num" id="k-eq2"></div></div>
+    <div class="card kpi"><h2>Drawdown</h2><div class="v num" id="k-dd">—</div><div class="s" id="k-dd2"></div></div>
+    <div class="card kpi"><h2>Trades cerrados</h2><div class="v num" id="k-tr">—</div><div class="s num" id="k-tr2"></div></div>
+    <div class="card kpi"><h2>Funding</h2><div class="v num" id="k-fu">—</div><div class="s" id="k-fu2"></div></div>
+
+    <div class="card chart">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <h2 style="margin:0">Precio y niveles</h2><span class="spacer" style="flex:1"></span>
+        <button class="tf" data-tf="15m" aria-pressed="true">15M</button>
+        <button class="tf" data-tf="1h" aria-pressed="false">1H</button>
+        <button class="tf" data-tf="4h" aria-pressed="false">4H</button>
+      </div>
+      <svg id="candles" height="380" role="img" aria-label="Velas de ETH con entrada, stop y objetivos"></svg>
+      <div class="err" id="c-err"></div>
+    </div>
+
+    <div class="card setup">
+      <h2>Último setup FEBO</h2>
+      <div id="setup"><div class="empty">Todavía no hay setups.</div></div>
+    </div>
+
+    <div class="card ctx">
+      <h2>Contexto HTF</h2>
+      <div class="rows" id="ctx"></div>
+      <div class="ruler" id="ruler" aria-label="Posición en el rango 4H"><span class="eqm"></span><span class="pt" id="rpt"></span></div>
+      <div style="display:flex;justify-content:space-between;font-size:12px" class="muted num"><span id="rlo">Discount</span><span id="req">EQ</span><span id="rhi">Premium</span></div>
+      <div class="kz" id="kz"></div>
+    </div>
+
+    <div class="card eq">
+      <h2>Curva de capital</h2>
+      <svg id="equity" height="200" role="img" aria-label="Capital de papel en el tiempo"></svg>
+    </div>
+
+    <div class="card grades">
+      <h2>Resultados por grade</h2>
+      <div id="grades"></div>
+    </div>
+
+    <div class="card journal">
+      <h2>Journal</h2>
+      <div style="overflow:auto"><table id="journal"></table></div>
+    </div>
+
+    <div class="card events">
+      <h2>Actividad del desk</h2>
+      <div class="feed" id="events"></div>
+    </div>
+  </section>
+  <div class="tip" id="tip"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const KZ = [["Asia", 1320, 1440, "22–00"], ["Londres", 360, 480, "06–08"], ["NY Open", 750, 840, "12:30–14"], ["NY Close", 1080, 1140, "18–19"]];
+const money = v => v == null || isNaN(v) ? "—" : "$" + Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (v, d = 2) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(d) + "%";
+const art = ms => new Date(ms - 3 * 3600e3).toISOString().slice(5, 16).replace("T", " ").replace("-", "/");
+const artMin = () => { const d = new Date(Date.now() - 3 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const css = v => getComputedStyle(document.querySelector(".viz-root")).getPropertyValue(v).trim();
+const tip = $("tip");
+const showTip = (ev, html) => { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = (ev.clientY + 14) + "px"; };
+const hideTip = () => tip.style.display = "none";
+
+let ST = null, TF = "15m", CANDLES = null;
+
+// ---------------- tema
+$("theme").onclick = () => {
+  const r = document.documentElement, cur = r.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  r.dataset.theme = cur === "dark" ? "light" : "dark"; localStorage.febo_theme = r.dataset.theme; renderAll();
+};
+if (localStorage.febo_theme) document.documentElement.dataset.theme = localStorage.febo_theme;
+document.querySelectorAll("button.tf").forEach(b => b.onclick = () => {
+  TF = b.dataset.tf; document.querySelectorAll("button.tf").forEach(x => x.setAttribute("aria-pressed", x === b)); loadCandles();
+});
+
+// ---------------- datos
+async function loadState() {
+  try { ST = await (await fetch("/api/state")).json(); renderAll(); $("upd").textContent = "Actualizado " + new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }); }
+  catch (e) { $("upd").textContent = "Sin conexión con el desk"; }
+}
+async function loadCandles() {
+  try { CANDLES = await (await fetch("/api/candles?tf=" + TF)).json(); } catch (e) { CANDLES = { candles: [], error: "Sin conexión" }; }
+  drawCandles();
+}
+function renderAll() { if (!ST) return; header(); kpis(); setupCard(); context(); drawEquity(); grades(); journal(); events(); drawCandles(); }
+
+// ---------------- cabecera y KPIs
+function header() {
+  const c = ST.context || {}, s = ST.symbol.replace("USDT", "/USDT");
+  $("sym").textContent = s + " perp";
+  $("price").textContent = c.price ? money(c.price) : "—";
+  const m = artMin(), kz = KZ.find(k => m >= k[1] && m < k[2]);
+  const pill = $("kzpill"); pill.querySelector(".dot").style.background = kz ? css("--good") : css("--axis");
+  pill.lastElementChild.textContent = kz ? "Killzone " + kz[0] + " activa" : "Fuera de killzone";
+  $("killpill").hidden = !ST.killed; if (ST.killed) $("killpill").textContent = "⛔ Kill switch: " + ST.killed;
+}
+function kpis() {
+  const a = ST.account || { equity: ST.risk.starting_equity, start: ST.risk.starting_equity, peak: ST.risk.starting_equity };
+  const mark = ST.equity.length ? ST.equity[ST.equity.length - 1][1] : a.equity;
+  $("k-eq").textContent = money(mark);
+  $("k-eq2").textContent = pct((mark / a.start - 1) * 100) + " desde " + money(a.start);
+  const dd = a.peak ? (1 - a.equity / a.peak) * 100 : 0;
+  $("k-dd").textContent = dd.toFixed(1) + "%";
+  $("k-dd2").textContent = "Kill switch al " + ST.risk.max_drawdown_pct + "% · freno diario " + ST.risk.daily_loss_pct + "%";
+  const rows = ST.journal, wins = rows.filter(r => +r.pnl_usd > 0).length;
+  $("k-tr").textContent = rows.length;
+  $("k-tr2").textContent = rows.length ? `${wins} ganadores (${Math.round(wins / rows.length * 100)}%)` : "Sin trades todavía";
+  const f = ST.context.funding;
+  $("k-fu").textContent = f == null ? "—" : pct(f * 100, 4);
+  $("k-fu2").textContent = f == null ? "Sin dato" : f >= 0.0005 ? "Longs cargados · suma a cortos" : f < 0 ? "Negativo · suma a largos" : "Neutral";
+}
+
+// ---------------- setup
+function setupCard() {
+  const p = ST.account && ST.account.position, o = ST.account && ST.account.order, su = ST.last_setup;
+  if (!su) { $("setup").innerHTML = `<div class="empty">Todavía no hay setups.<br>${esc(ST.analysis && ST.analysis.reason || "")}</div>`; return; }
+  const state = p ? `Posición abierta #${p.n}: ${p.direction} ${p.open_qty.toFixed(3)} @ ${money(p.fill)}${p.tp1_done ? " · TP1 ✓" : ""}${p.be ? " · SL en BE" : ""}`
+    : o ? `Orden límite #${o.n} esperando @ ${money(o.entry)}` : "Sin posición ni órdenes";
+  const chk = (ok, txt) => `<li class="${ok ? "ok" : "no"}">${ok ? "✓" : "✗"} ${txt}</li>`;
+  const dir = su.direction === "Long" ? "▲ Long" : "▼ Short";
+  $("setup").innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <span class="badge">${esc(su.grade)}</span><strong style="font-size:17px">${dir}</strong>
+      <span class="muted">${art(Date.parse(su.at))}</span></div>
+    <div class="rows num">
+      <span class="k">Entrada</span><span>${money(su.entry)} <span class="muted">(${esc(su.entry_src)})</span></span>
+      <span class="k">Stop</span><span>${money(su.sl)} <span class="muted">(${(Math.abs(su.sl - su.entry) / su.entry * 100).toFixed(2)}%)</span></span>
+      <span class="k">TP1</span><span>${money(su.tp1)} <span class="muted">(parcial 50%)</span></span>
+      <span class="k">TP2</span><span>${money(su.tp2)}</span>
+      <span class="k">RR</span><span>${su.rr}:1</span>
+      <span class="k">Zona</span><span>${esc(su.zone)}</span>
+      <span class="k">Estado</span><span>${esc(state)}</span>
+    </div>
+    <ul class="checks">
+      ${chk(su.sweep, "Barrido de liquidez")}${chk(true, esc(su.confirmation))}
+      ${chk(su.ob_fvg, "OB + FVG en confluencia")}${chk(su.killzone !== "Inactiva", "Killzone " + esc(su.killzone))}
+      ${chk(!/contratendencia/.test(su.htf), "Sesgo HTF alineado")}${chk(su.funding_label === "favorable", "Funding " + esc(su.funding_label))}
+      ${chk(su.smt === "Confirmado", "SMT " + esc(su.smt))}${chk(su.tradeable, "RR ≥ mínimo")}
+    </ul>
+    ${su.downgrades.length ? `<div class="warn">Bajó de grade por: ${su.downgrades.map(esc).join(" · ")}</div>` : ""}
+    <div class="warn">Invalidación: ${esc(su.invalidation)}</div>`;
+}
+
+// ---------------- contexto
+function context() {
+  const c = ST.context || {};
+  const name = v => v === "Alcista" ? "▲ Alcista" : v === "Bajista" ? "▼ Bajista" : (v || "—");
+  $("ctx").innerHTML = `
+    <span class="k">Diario</span><span>${name(c.d1)}</span>
+    <span class="k">4H</span><span>${name(c.h4)}${c.aligned ? "" : c.h4 ? " <span class='muted'>(no alineado)</span>" : ""}</span>
+    <span class="k">Último 4H</span><span class="num">${esc(c.h4_last || "—")}</span>
+    <span class="k">SMT vs BTC</span><span>${esc(c.smt_note || "—")}</span>
+    <span class="k">Macro</span><span>BTC.D ${esc(ST.macro.btc_dominance)} · DXY ${esc(ST.macro.dxy)}</span>`;
+  const pos = c.range_pos;
+  $("rpt").style.display = pos == null ? "none" : "block";
+  if (pos != null) {
+    $("rpt").style.left = (pos * 100) + "%";
+    const [lo, hi] = c.range;
+    $("rlo").textContent = "Discount " + money(lo); $("rhi").textContent = money(hi) + " Premium";
+    $("req").textContent = (pos >= .5 ? "Premium " : "Discount ") + Math.round(pos * 100) + "% · EQ " + money((lo + hi) / 2);
+    $("ruler").setAttribute("aria-label", `Precio en ${pos >= .5 ? "premium" : "discount"}, ${Math.round(pos * 100)}% del rango 4H`);
+  }
+  const m = artMin();
+  $("kz").innerHTML = KZ.map(k => `<div class="${m >= k[1] && m < k[2] ? "on" : ""}"><strong>${k[0]}</strong><br><span class="muted num">${k[3]}</span>${m >= k[1] && m < k[2] ? "<br><span class='ok'>● activa</span>" : ""}</div>`).join("");
+}
+
+// ---------------- velas
+function drawCandles() {
+  const svg = $("candles"); svg.innerHTML = ""; $("c-err").textContent = "";
+  if (!CANDLES) return;
+  const rows = CANDLES.candles || [];
+  if (!rows.length) { $("c-err").textContent = CANDLES.error || "Sin velas."; return; }
+  const W = svg.clientWidth || 800, H = 380, padR = 86, padB = 22, padT = 8;
+  const c = (ST && ST.context) || {}, p = ST && ST.account && ST.account.position, o = ST && ST.account && ST.account.order, su = ST && ST.last_setup;
+  const lv = []; // niveles a dibujar
+  const lvl = p || o || su;
+  if (lvl) {
+    const near = v => v && Math.abs(v - rows[rows.length - 1][4]) / rows[rows.length - 1][4] < 0.12;
+    const e = p ? p.fill : lvl.entry;
+    [["Entrada", e, css("--ink")], ["SL", p ? p.sl : lvl.sl, css("--critical")], ["TP1", lvl.tp1, css("--good")], ["TP2", lvl.tp2, css("--good")]]
+      .forEach(([n, v, col]) => near(v) && lv.push({ n, v, col, dash: n === "Entrada" ? "" : "5 4" }));
+  }
+  let lo = Math.min(...rows.map(r => r[3]), ...lv.map(l => l.v)), hi = Math.max(...rows.map(r => r[2]), ...lv.map(l => l.v));
+  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB), n = rows.length, bw = (W - padR) / n;
+  // premium / discount del rango 4H
+  if (c.range) {
+    const [rl, rh] = c.range, eq = (rl + rh) / 2;
+    const top = Math.max(padT, y(rh)), mid = y(eq), bot = Math.min(H - padB, y(rl));
+    if (mid > top) el("rect", { x: 0, y: top, width: W - padR, height: Math.max(0, Math.min(mid, H - padB) - top), fill: css("--prem") }, svg);
+    if (bot > mid) el("rect", { x: 0, y: Math.max(mid, padT), width: W - padR, height: Math.max(0, bot - Math.max(mid, padT)), fill: css("--disc") }, svg);
+    if (mid > padT && mid < H - padB) {
+      el("line", { x1: 0, x2: W - padR, y1: mid, y2: mid, stroke: css("--axis"), "stroke-dasharray": "2 4" }, svg);
+      el("text", { x: W - padR + 6, y: mid + 4 }, svg).textContent = "EQ " + eq.toFixed(2);
+    }
+  }
+  // grilla y eje
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, yy = y(v);
+    el("line", { x1: 0, x2: W - padR, y1: yy, y2: yy, stroke: css("--grid"), "stroke-width": 1 }, svg);
+  }
+  const step = Math.ceil(n / 6);
+  rows.forEach((r, i) => { if (i % step === 0) el("text", { x: i * bw + bw / 2, y: H - 4, "text-anchor": "middle" }, svg).textContent = art(r[0]); });
+  // velas: alcista hueca, bajista llena (forma además de color)
+  const up = css("--good"), dn = css("--critical"), w = Math.max(1.5, bw * 0.62);
+  rows.forEach((r, i) => {
+    const [t, O, Hh, L, C] = r, x = i * bw + bw / 2, isUp = C >= O, col = isUp ? up : dn;
+    el("line", { x1: x, x2: x, y1: y(Hh), y2: y(L), stroke: col, "stroke-width": 1 }, svg);
+    const yt = y(Math.max(O, C)), h = Math.max(1, Math.abs(y(O) - y(C)));
+    el("rect", { x: x - w / 2, y: yt, width: w, height: h, rx: 1, fill: isUp ? css("--surface") : col, stroke: col, "stroke-width": 1.2 }, svg);
+  });
+  // niveles con etiqueta a la derecha (separadas para que no se pisen); el último precio reserva su lugar
+  const last = rows[n - 1][4], ly = y(last), used = [ly + 4];
+  lv.sort((a, b) => b.v - a.v).forEach(l => {
+    const yy = y(l.v);
+    el("line", { x1: 0, x2: W - padR, y1: yy, y2: yy, stroke: l.col, "stroke-width": 1.5, "stroke-dasharray": l.dash }, svg);
+    let ty = yy + 4; while (used.some(u => Math.abs(u - ty) < 13)) ty += 13; used.push(ty);
+    const tx = el("text", { x: W - padR + 6, y: ty }, svg); tx.textContent = l.n + " " + l.v.toFixed(2); tx.style.fill = css("--ink");
+  });
+  // último precio
+  el("text", { x: W - padR + 6, y: ly + 4, "font-weight": 600 }, svg).textContent = last.toFixed(2);
+  // hover: cruz + tooltip
+  const cross = el("line", { y1: padT, y2: H - padB, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" }, svg);
+  const hit = el("rect", { x: 0, y: 0, width: W - padR, height: H, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", ev => {
+    const bx = svg.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.floor((ev.clientX - bx.left) / bw))), r = rows[i];
+    cross.setAttribute("x1", i * bw + bw / 2); cross.setAttribute("x2", i * bw + bw / 2); cross.setAttribute("visibility", "visible");
+    const ch = (r[4] / r[1] - 1) * 100;
+    showTip(ev, `<b>${art(r[0])}</b> (UTC-3)<br>A ${r[1].toFixed(2)} · M ${r[2].toFixed(2)}<br>m ${r[3].toFixed(2)} · C ${r[4].toFixed(2)} <span class="muted">(${pct(ch)})</span>`);
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+}
+
+// ---------------- curva de capital
+function drawEquity() {
+  const svg = $("equity"); svg.innerHTML = "";
+  const pts = ST.equity || [], start = (ST.account && ST.account.start) || ST.risk.starting_equity;
+  if (pts.length < 2) { el("text", { x: 8, y: 100 }, svg).textContent = "La curva aparece cuando el desk procese velas."; return; }
+  const W = svg.clientWidth || 500, H = 200, padR = 64, padB = 20, padT = 8;
+  let lo = Math.min(start, ...pts.map(p => p[1])), hi = Math.max(start, ...pts.map(p => p[1]));
+  const pad = Math.max((hi - lo) * 0.1, start * 0.002); lo -= pad; hi += pad;
+  const x = i => i / (pts.length - 1) * (W - padR), y = v => padT + (hi - v) / (hi - lo) * (H - padT - padB);
+  [lo + pad, hi - pad].forEach(v => { el("line", { x1: 0, x2: W - padR, y1: y(v), y2: y(v), stroke: css("--grid") }, svg); el("text", { x: W - padR + 6, y: y(v) + 4 }, svg).textContent = "$" + Math.round(v).toLocaleString("en-US"); });
+  el("line", { x1: 0, x2: W - padR, y1: y(start), y2: y(start), stroke: css("--axis"), "stroke-dasharray": "4 4" }, svg);
+  el("text", { x: 4, y: y(start) - 4 }, svg).textContent = "inicio";
+  const d = pts.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p[1]).toFixed(1)).join(" ");
+  el("path", { d: d + ` L ${x(pts.length - 1)} ${H - padB} L 0 ${H - padB} Z`, fill: css("--series-1"), opacity: 0.1 }, svg);
+  el("path", { d, fill: "none", stroke: css("--series-1"), "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+  const lx = x(pts.length - 1), lyy = y(pts[pts.length - 1][1]);
+  el("circle", { cx: lx, cy: lyy, r: 4, fill: css("--series-1"), stroke: css("--surface"), "stroke-width": 2 }, svg);
+  el("text", { x: 0, y: H - 4 }, svg).textContent = art(pts[0][0]);
+  el("text", { x: W - padR, y: H - 4, "text-anchor": "end" }, svg).textContent = art(pts[pts.length - 1][0]);
+  const dot = el("circle", { r: 4, fill: css("--series-1"), stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }, svg);
+  const hit = el("rect", { x: 0, y: 0, width: W - padR, height: H, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", ev => {
+    const bx = svg.getBoundingClientRect(), i = Math.round((ev.clientX - bx.left) / (W - padR) * (pts.length - 1)), p = pts[Math.max(0, Math.min(pts.length - 1, i))];
+    dot.setAttribute("cx", x(pts.indexOf(p))); dot.setAttribute("cy", y(p[1])); dot.setAttribute("visibility", "visible");
+    showTip(ev, `<b>${art(p[0])}</b><br>${money(p[1])} <span class="muted">(${pct((p[1] / start - 1) * 100)})</span>`);
+  });
+  hit.addEventListener("mouseleave", () => { dot.setAttribute("visibility", "hidden"); hideTip(); });
+}
+
+// ---------------- grades
+function grades() {
+  const g = {}; ST.journal.forEach(r => { const k = r.grade; g[k] = g[k] || { n: 0, w: 0, pnl: 0 }; g[k].n++; g[k].w += +r.pnl_usd > 0; g[k].pnl += +r.pnl_usd; });
+  const keys = ["A+", "A", "B"].filter(k => g[k]);
+  if (!keys.length) { $("grades").innerHTML = `<div class="empty">Sin trades cerrados.</div>`; return; }
+  const max = Math.max(...keys.map(k => g[k].n));
+  $("grades").innerHTML = keys.map(k => {
+    const v = g[k], wr = Math.round(v.w / v.n * 100);
+    return `<div style="margin-bottom:12px" title="${k}: ${v.n} trades, ${wr}% ganadores">
+      <div style="display:flex;justify-content:space-between;font-size:13px"><strong>${k}</strong><span class="num">${v.n} trades · ${wr}% ganadores</span></div>
+      <div style="height:10px;border-radius:0 4px 4px 0;background:${css("--series-1")};width:${v.n / max * 100}%;margin:4px 0"></div>
+      <div class="num muted" style="font-size:13px">${v.pnl >= 0 ? "+" : "−"}${money(Math.abs(v.pnl))}</div></div>`;
+  }).join("");
+}
+
+// ---------------- journal y eventos
+function journal() {
+  const rows = ST.journal.slice().reverse();
+  if (!rows.length) { $("journal").innerHTML = `<tr><td class="empty">El journal se llena cuando cierre el primer trade.</td></tr>`; return; }
+  $("journal").innerHTML = `<tr><th>Fecha (UTC-3)</th><th>Dir.</th><th>Grade</th><th class="r">Entrada</th><th class="r">SL</th><th class="r">TP</th><th class="r">RR</th><th class="r">Resultado</th><th>Cierre</th></tr>` +
+    rows.map(r => {
+      const res = +r.resultado_pct, mark = res > 0 ? "▲" : res < 0 ? "▼" : "•";
+      return `<tr><td class="num">${art(Date.parse(r.fecha))}</td><td>${esc(r.direccion)}</td><td>${esc(r.grade)}</td>
+      <td class="r num">${(+r.entrada).toFixed(2)}</td><td class="r num">${(+r.sl).toFixed(2)}</td><td class="r num">${(+r.tp2).toFixed(2)}</td>
+      <td class="r num">${r.rr}</td><td class="r num ${res > 0 ? "ok" : ""}">${mark} ${pct(res)}</td><td>${esc(r.cierre)}</td></tr>`;
+    }).join("");
+}
+function events() {
+  const ev = ST.events.filter(e => e.agent !== "analista" || e.kind === "setup").slice().reverse();
+  $("events").innerHTML = ev.length ? ev.map(e => `<div><span class="muted num">${art(Date.parse(e.at))}</span> · <strong>${esc(e.agent)}</strong> ${esc(e.message)}</div>`).join("")
+    : `<div class="empty">Sin actividad todavía.</div>`;
+}
+
+addEventListener("resize", () => { drawCandles(); if (ST) drawEquity(); });
+loadState(); loadCandles();
+setInterval(loadState, 20000); setInterval(loadCandles, 60000);
+</script>
+</body>
+</html>
